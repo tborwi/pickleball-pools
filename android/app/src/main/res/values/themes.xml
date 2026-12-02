@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scandinavian palette for system widgets (dialogs, text fields, switches). Screen colors live in MainActivity.palette(). -->
+<resources>
+    <style name="PP" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#3E6B5A</item>
+        <item name="android:colorPrimary">#F7F5F0</item>
+        <item name="android:colorPrimaryDark">#F7F5F0</item>
+        <item name="android:windowBackground">@color/pp_page</item>
+        <item name="android:alertDialogTheme">@style/PP.Dialog</item>
+    </style>
+    <style name="PP.Dark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#9BC4B1</item>
+        <item name="android:windowBackground">@color/pp_page_dark</item>
+        <item name="android:alertDialogTheme">@style/PP.Dialog.Dark</item>
+    </style>
+    <style name="PP.Dialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#3E6B5A</item>
+        <item name="android:windowBackground">@drawable/pp_dialog</item>
+    </style>
+    <style name="PP.Dialog.Dark" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#9BC4B1</item>
+        <item name="android:windowBackground">@drawable/pp_dialog_dark</item>
+    </style>
+    <color name="pp_page">#F7F5F0</color>
+    <color name="pp_page_dark">#161819</color>
+</resources>

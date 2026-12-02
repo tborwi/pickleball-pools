@@ -1,7 +1,7 @@
 # Google Play
 
 Everything needed to put Pickleball Pools on Google Play. Graphics in this folder: `icon-512.png` (app icon),
-`feature-graphic.png` (1024 x 500). Screenshots still need a real phone (2 to 8, portrait).
+`feature-graphic.png` (1024 x 500).
 
 ## Build the upload file
 

@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         palette(wantDark());
-        setTheme(dark ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
+        setTheme(dark ? R.style.PP_Dark : R.style.PP);
         getWindow().setStatusBarColor(PAGE);
         getWindow().setNavigationBarColor(PAGE);
         if (!dark) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
