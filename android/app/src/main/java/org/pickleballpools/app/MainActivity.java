@@ -47,11 +47,13 @@ public class MainActivity extends Activity {
     static void palette(boolean d) {
         dark = d;
         if (d) {
-            GREEN = 0xFF81C784; LIGHT = 0xFF1F3323; GREY = 0xFFB4B4B4; RED = 0xFFEF9A9A; INK = 0xFFECECEC;
-            PAGE = 0xFF121212; CARD = 0xFF1E1E1E; PENDING = 0xFF3A3220; EDGE = 0xFF3A3A3A;
+            // Nordic night: charcoal, birch-white text, soft pine accent
+            GREEN = 0xFF9BC4B1; LIGHT = 0xFF22322B; GREY = 0xFFA6AAAC; RED = 0xFFE8968A; INK = 0xFFEDEBE6;
+            PAGE = 0xFF161819; CARD = 0xFF1F2224; PENDING = 0xFF35301F; EDGE = 0xFF2E3235;
         } else {
-            GREEN = 0xFF1B5E20; LIGHT = 0xFFE8F5E9; GREY = 0xFF555555; RED = 0xFFB71C1C; INK = 0xFF000000;
-            PAGE = 0xFFFFFFFF; CARD = 0xFFF5F5F5; PENDING = 0xFFFFF8E1; EDGE = 0xFFCCCCCC;
+            // Scandinavian: warm paper, white cards, hairline edges, muted pine accent
+            GREEN = 0xFF3E6B5A; LIGHT = 0xFFE5EEE8; GREY = 0xFF5F6366; RED = 0xFFA8423A; INK = 0xFF22262A;
+            PAGE = 0xFFF7F5F0; CARD = 0xFFFFFFFF; PENDING = 0xFFF6EEDC; EDGE = 0xFFE3DFD7;
         }
     }
 
@@ -98,7 +100,11 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         palette(wantDark());
-        setTheme(dark ? android.R.style.Theme_Material : android.R.style.Theme_Material_Light_DarkActionBar);
+        setTheme(dark ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
+        getWindow().setStatusBarColor(PAGE);
+        getWindow().setNavigationBarColor(PAGE);
+        if (!dark) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                | (android.os.Build.VERSION.SDK_INT >= 27 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
         super.onCreate(b);
         t = Store.load(this);
         key = Store.current(this);
@@ -106,8 +112,8 @@ public class MainActivity extends Activity {
         sv.setBackgroundColor(PAGE);
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(16);
-        page.setPadding(pad, pad, pad, dp(48));
+        int pad = dp(20);
+        page.setPadding(pad, dp(24), pad, dp(64));
         sv.addView(page);
         sv.setFitsSystemWindows(true);
         setContentView(sv);
@@ -884,7 +890,8 @@ public class MainActivity extends Activity {
         v.setText(s);
         v.setTextSize(sp);
         v.setTextColor(color);
-        if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        v.setLineSpacing(0, 1.15f);
         v.setPadding(0, dp(4), 0, dp(4));
         page.addView(v);
         return v;
@@ -902,9 +909,17 @@ public class MainActivity extends Activity {
         page.addView(v);
     }
 
-    void title(String s) { text(s, 28, true, GREEN); }
+    void title(String s) {
+        TextView v = text(s, 30, true, INK);
+        v.setLetterSpacing(-0.01f);
+        v.setPadding(0, dp(8), 0, dp(12));
+    }
 
-    void heading(String s) { text(s, 22, true, MainActivity.INK).setPadding(0, dp(20), 0, dp(4)); }
+    void heading(String s) {
+        TextView v = text(s.toUpperCase(Locale.getDefault()), 15, true, GREEN);
+        v.setLetterSpacing(0.08f);
+        v.setPadding(0, dp(28), 0, dp(6));
+    }
 
     void note(String s) { text(s, 17, false, GREY); }
 
@@ -913,10 +928,16 @@ public class MainActivity extends Activity {
         b.setText(label);
         b.setTextSize(19);
         b.setAllCaps(false);
+        b.setTextColor(INK);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setStateListAnimator(null); // flat, no shadow
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(LIGHT), box(CARD), null));
+        b.setPadding(dp(20), dp(12), dp(20), dp(12));
         b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(6);
+        lp.topMargin = dp(8);
         b.setLayoutParams(lp);
         b.setMinHeight(dp(56));
         page.addView(b);
@@ -925,14 +946,14 @@ public class MainActivity extends Activity {
     GradientDrawable box(int color) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
-        g.setCornerRadius(dp(10));
+        g.setCornerRadius(dp(14));
         g.setStroke(dp(1), EDGE);
         return g;
     }
 
     TextView card(TextView v) {
         v.setBackground(box(CARD));
-        v.setPadding(dp(12), dp(10), dp(12), dp(10));
+        v.setPadding(dp(16), dp(14), dp(16), dp(14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(6);
         v.setLayoutParams(lp);
