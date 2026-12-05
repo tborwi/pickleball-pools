@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
     Receipts receipts;
     Venues venues;
     Archive archive;
+    Ratings ratings;
 
     @SuppressWarnings("deprecation")
     @Override protected void onActivityResult(int req, int res, Intent data) {
@@ -123,6 +124,7 @@ public class MainActivity extends Activity {
         receipts = new Receipts(this, account.api);
         venues = new Venues(this);
         archive = new Archive(this);
+        ratings = new Ratings(this, account.api);
         if (t == null) { key = Store.newKey(); t = clubDefaults(new Tournament()); Store.setCurrent(this, key); save(); }
         go(this::home, false);
         signInLink(getIntent());
@@ -134,6 +136,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         account.refreshMe(); // roles may have changed (e.g. made a court captain)
+        ratings.refresh();
         live.start(); // live scoring: send queued scores, publish pools, fetch captains' scores (every 20 s)
     }
 
@@ -248,6 +251,8 @@ public class MainActivity extends Activity {
                 smallButton("Remove the published results…", v -> archive.unpublish());
             }
         }
+        if (!t.round1.isEmpty() && ratings.canUse() && !t.serverId.isEmpty())
+            button("Send results to " + ratings.name() + "", v -> ratings.send());
         button("Back up this tournament (file)", v -> archive.exportBackup(t));
         button("Settings", v -> settings());
         button("Appearance: " + THEMES[themeSetting()], v -> chooseTheme());
@@ -395,6 +400,8 @@ public class MainActivity extends Activity {
         else {
             button("+ Add a " + unit, v -> editTeam(null));
             button("Paste a list of " + unit + "s", v -> pasteTeams());
+            if (t.round1.isEmpty() && ratings.canUse() && !t.teams.isEmpty())
+                button("Look up ratings on " + ratings.name() + " (by DUPR ID)", v -> ratings.lookupTeams());
         }
         if (!t.round1.isEmpty()) note("Someone can't play? Tap the team: replace the player (change name and DUPR), or Withdraw the team.");
         List<Team> s = t.seeded();

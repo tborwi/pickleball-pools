@@ -73,9 +73,9 @@ Cloudflare, Resend and Google act as service providers, which Play does not coun
 | Name | Yes | No | Required for staff accounts; players' names come from registration | App functionality, Account management |
 | Email address | Yes | No | Required | App functionality, Account management, Developer communications (tournament emails) |
 | Phone number | Yes | No | Optional | Account management |
-| User IDs (DUPR ID) | Yes | No | Required for registration pairing | App functionality |
+| User IDs (DUPR ID) | Yes | Yes (DUPR, once the club connects it) | Required for registration pairing | App functionality |
 | Photos | Yes | No | Optional (score sheet photos) | App functionality |
-| Other user-generated content (scores) | Yes | No | Required | App functionality |
+| Other user-generated content (scores) | Yes | Yes (DUPR, finished matches, sent by the director) | Required | App functionality |
 
 Not collected: location, contacts, financial info, health, messages, audio, files, calendar, web history, app activity
 analytics, device IDs, crash logs.

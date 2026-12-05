@@ -66,6 +66,8 @@ async function route(req, env) {
   if (p === "/venues" && m === "PUT") { need(me, "admin"); return putVenue(req, env, me); }
   if (p === "/venues/remove" && m === "POST") { need(me, "admin"); return removeVenue(req, env, me); }
   if (p === "/zeffy/campaigns" && m === "GET") { need(me, "admin", "director"); return zeffyCampaigns(env); }
+  if (p === "/ratings" && m === "GET") return ratingsStatus(env);
+  if (p === "/ratings/lookup" && m === "POST") { need(me, "admin", "director"); return ratingsLookup(req, env); }
   const ro = p.match(/^\/rosters\/([\w-]{1,40})$/);
   if (ro && m === "GET") { need(me, "admin", "director"); return getRoster(env, ro[1]); }
   if (ro && m === "PUT") { need(me, "admin"); return putRoster(req, env, me, ro[1]); }
@@ -82,6 +84,8 @@ async function route(req, env) {
   if (rc && rc[2] && m === "GET") return getReceipt(env, me, rc[1], rc[2]);
   const au = p.match(/^\/tournaments\/([\w-]+)\/(audit|events)$/);
   if (au && au[2] === "audit" && m === "GET") { await needStaff(env, me, au[1], "director"); return getAudit(env, au[1], url); }
+  const rsub = p.match(/^\/tournaments\/([\w-]+)\/ratings\/submit$/);
+  if (rsub && m === "POST") { await needStaff(env, me, rsub[1], "director"); return ratingsSubmit(req, env, me, rsub[1]); }
   const re = p.match(/^\/tournaments\/([\w-]+)\/results-email$/);
   if (re && m === "POST") { await needStaff(env, me, re[1], "director"); return resultsEmail(env, me, re[1], url); }
   if (au && au[2] === "events" && m === "POST") { await needStaff(env, me, au[1], "director"); return postEvent(req, env, me, au[1]); }
@@ -869,6 +873,48 @@ async function zeffyCampaigns(env) {
   }
   out.sort((a, b) => b.start - a.start);
   return json({ campaigns: out });
+}
+
+// ------------------------------------------------------------------ rating service (optional)
+// A club may connect a rating service (e.g. its rating organization's partner API) as a separate, private worker
+// bound here as RATINGS (a Cloudflare service binding in wrangler.local.toml). Its keys, addresses and data formats
+// stay in that worker; this server only passes ratings lookups and finished matches through, for directors.
+//   GET  /status -> { available, name }      POST /lookup { ids } -> { ratings: { id: { doubles, singles } }, unknown }
+//   POST /submit { by, tournament, matches } -> { sent, already, refused }
+
+async function ratingsCall(env, path, payload) {
+  if (!env.RATINGS) throw new Http(501, "No rating service is connected to this server.");
+  const r = await env.RATINGS.fetch("https://ratings" + path, payload === undefined ? {} :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Http(r.status === 400 ? 400 : 502, d.error || "The rating service didn't answer.");
+  return d;
+}
+
+async function ratingsStatus(env) {
+  if (!env.RATINGS) return json({ available: false });
+  try { const d = await ratingsCall(env, "/status"); return json({ available: !!d.available, name: String(d.name || "") }); }
+  catch { return json({ available: false }); }
+}
+
+async function ratingsLookup(req, env) {
+  const ids = (await body(req)).ids;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200) throw new Http(400, "Send 1 to 200 ids.");
+  return json(await ratingsCall(env, "/lookup", { ids: ids.map((x) => String(x).slice(0, 40)) }));
+}
+
+async function ratingsSubmit(req, env, me, tid) {
+  const b = await body(req);
+  if (!Array.isArray(b.matches) || !b.matches.length) throw new Http(400, "No matches to send.");
+  const t = b.tournament || {};
+  const d = await ratingsCall(env, "/submit", {
+    by: me.email,
+    tournament: { id: tid, name: String(t.name || ""), date: String(t.date || ""), venue: String(t.venue || ""),
+      singles: !!t.singles, pointsToWin: Number(t.pointsToWin) || 11, winBy: Number(t.winBy) || 2 },
+    matches: b.matches,
+  });
+  await audit(env, tid, me.email, "ratings-submit", "", `sent ${d.sent?.length || 0}, already ${d.already?.length || 0}, refused ${d.refused?.length || 0}`);
+  return json(d);
 }
 
 // ------------------------------------------------------------------ club settings and rosters

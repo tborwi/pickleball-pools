@@ -46,6 +46,8 @@ final class RegistrationsScreen {
         a.button("Load a payment file (CSV)", v -> pickFile());
         a.button("Paste payment data", v -> paste());
         a.button("+ Add a player by hand (cash, check…)", v -> editPlayer(null));
+        if (a.ratings.canUse() && !t().players.isEmpty())
+            a.button("Look up ratings on " + a.ratings.name() + " (by DUPR ID)", v -> a.ratings.lookupPlayers());
         a.button(t().paymentLink.isEmpty() ? "Set the payment link" : "Payment link: " + t().paymentLink, v -> editLink());
         if (!t().paymentLink.isEmpty()) a.button("Share the payment link", v -> shareLink());
 

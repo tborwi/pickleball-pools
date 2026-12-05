@@ -229,6 +229,17 @@ check((await call("POST", "/auth/email/verify", null, { email: "dir@example.com"
 check((await call("POST", "/auth/email/start", null, { email: "not-an-email" })).status === 400, "bad email refused");
 check((await call("GET", "/me")).status === 401, "no token -> 401");
 
+// rating service (stand-in bound as RATINGS)
+check((await call("GET", "/ratings", cap)).data.available === true, "rating service shows as available");
+check((await call("POST", "/ratings/lookup", cap, { ids: ["A1"] })).status === 403, "captain can't look up ratings");
+const lk = await call("POST", "/ratings/lookup", dir, { ids: ["A1", "NOPE"] });
+check(lk.data.ratings?.A1?.doubles === 4.25 && lk.data.unknown?.[0] === "NOPE", "director looks up ratings");
+const sub = { tournament: { name: "Autumn", date: "2026-12-05" }, matches: [{ key: "A:1", team1: ["A1", "A2"], team2: ["B1", "B2"], games: [[11, 7], [11, 9]] }] };
+check((await call("POST", `/tournaments/${tid}/ratings/submit`, cap, sub)).status === 403, "captain can't send results");
+const s1 = await call("POST", `/tournaments/${tid}/ratings/submit`, dir, sub);
+const s2 = await call("POST", `/tournaments/${tid}/ratings/submit`, dir, sub);
+check(s1.data.sent?.length === 1 && s2.data.already?.length === 1, "director sends results; a resend is not sent twice");
+
 check((await call("POST", "/auth/signout", cash)).status === 200, "sign out");
 check((await call("GET", "/me", cash)).status === 401, "token no longer works after sign out");
 

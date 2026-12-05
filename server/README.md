@@ -45,3 +45,19 @@ build has it built in.
 7. `npx wrangler deploy`. Give the worker address to your directors; they enter it in the app under Account.
 
 Never put keys in `wrangler.toml` or in git; use `wrangler secret put`.
+
+## Rating service (optional)
+
+A club can connect a rating service (for example a rating organization's partner API) as its own **separate, private**
+Worker and bind it to this server as `RATINGS` in `wrangler.local.toml`:
+
+```
+[[services]]
+binding = "RATINGS"
+service = "<your private worker>"
+```
+
+This server then offers directors `GET /ratings` (is one connected?), `POST /ratings/lookup { ids }` and
+`POST /tournaments/<id>/ratings/submit { tournament, matches }`, and passes them through. The private worker answers
+`GET /status`, `POST /lookup` and `POST /submit`; `test/fake-ratings.js` shows the shapes. Keys, addresses and the
+service's own data formats stay in the private worker, never in this repo. Rating partners often require that.

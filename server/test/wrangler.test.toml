@@ -1,0 +1,15 @@
+# Test only: the server with a stand-in rating service bound as RATINGS.
+name = "pickleball-pools"
+main = "../src/index.js"
+compatibility_date = "2025-09-01"
+[[d1_databases]]
+binding = "DB"
+database_name = "pp"
+database_id = "local-test"
+[vars]
+APP_REDIRECT = "pickleballpools://signin"
+ORG_NAME = "Pickleball Pools"
+ADMIN_EMAIL = ""
+[[services]]
+binding = "RATINGS"
+service = "fake-ratings"

@@ -21,3 +21,8 @@ change as any button name or workflow change.
 `play/README.md` holds the release steps, store listing, and the Data safety and App content answers. If a change
 collects new data, uses a new permission or adds a service, update `play/README.md` and `docs/privacy.html` with it.
 Play builds: `android/build.sh play` (target API must stay within a year of the newest Android).
+
+## Rating services (DUPR)
+Rating lookups and result sending go through the server's optional `RATINGS` binding (`app/Ratings.java`, server
+"Rating service" section). A club's connection to a rating organization's API is a **separate private worker**, never in
+this repo: do not add DUPR (or any rating partner's) API addresses, request formats, keys or partner documents here.
