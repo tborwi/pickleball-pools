@@ -26,3 +26,10 @@ Play builds: `android/build.sh play` (target API must stay within a year of the 
 Rating lookups and result sending go through the server's optional `RATINGS` binding (`app/Ratings.java`, server
 "Rating service" section). A club's connection to a rating organization's API is a **separate private worker**, never in
 this repo: do not add DUPR (or any rating partner's) API addresses, request formats, keys or partner documents here.
+
+## UI design (1.30.0, 2026-12-25)
+Material 3 look, still plain framework views: `MainActivity.palette()` holds the M3 light and dark color roles (the
+field comment maps the old names to roles), `shell()` builds the small top app bar (☰ on Home, ← on sub-screens) and a
+hand-made navigation drawer (`drawer()`, `fillDrawer()`). Places and app-wide actions (all tournaments, account, backup,
+appearance, help, privacy, history) go in the drawer; Home keeps the tournament workflow. Use `primaryButton()` (filled)
+for a screen's one main next step, `button()` for the rest, `smallButton()` = text button.

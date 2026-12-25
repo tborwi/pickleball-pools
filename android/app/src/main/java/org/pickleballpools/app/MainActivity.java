@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -40,20 +41,24 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
     /** Colors for the current theme (light or dark); set by palette() before any screen is drawn. */
-    static int GREEN, LIGHT, GREY, RED, INK, PAGE, CARD, PENDING, EDGE;
+    /** Material 3 color roles: GREEN=primary, LIGHT=primary container, GREY=on-surface-variant, RED=error, INK=on-surface,
+     *  PAGE=surface, CARD=surface container low, PENDING=tertiary container, EDGE=outline variant. */
+    static int GREEN, LIGHT, GREY, RED, INK, PAGE, CARD, PENDING, EDGE, ON_GREEN, HIGH, SELECTED;
     static boolean dark;
     static final String[] THEMES = {"System", "Light", "Dark"};
 
     static void palette(boolean d) {
         dark = d;
         if (d) {
-            // Nordic night: charcoal, birch-white text, soft pine accent
-            GREEN = 0xFF9BC4B1; LIGHT = 0xFF22322B; GREY = 0xFFA6AAAC; RED = 0xFFE8968A; INK = 0xFFEDEBE6;
-            PAGE = 0xFF161819; CARD = 0xFF1F2224; PENDING = 0xFF35301F; EDGE = 0xFF2E3235;
+            // Material 3 dark scheme from the pine-green seed
+            GREEN = 0xFF96D4B9; ON_GREEN = 0xFF00382A; LIGHT = 0xFF10513E; GREY = 0xFFBFC9C2; RED = 0xFFFFB4AB;
+            INK = 0xFFDEE4DF; PAGE = 0xFF0F1512; CARD = 0xFF171D1A; HIGH = 0xFF252B28; PENDING = 0xFF3F3520;
+            EDGE = 0xFF404944; SELECTED = 0xFF344C42;
         } else {
-            // Scandinavian: warm paper, white cards, hairline edges, muted pine accent
-            GREEN = 0xFF3E6B5A; LIGHT = 0xFFE5EEE8; GREY = 0xFF5F6366; RED = 0xFFA8423A; INK = 0xFF22262A;
-            PAGE = 0xFFF7F5F0; CARD = 0xFFFFFFFF; PENDING = 0xFFF6EEDC; EDGE = 0xFFE3DFD7;
+            // Material 3 light scheme from the pine-green seed
+            GREEN = 0xFF2E6A54; ON_GREEN = 0xFFFFFFFF; LIGHT = 0xFFB2F0D3; GREY = 0xFF404944; RED = 0xFFBA1A1A;
+            INK = 0xFF171D1A; PAGE = 0xFFF5FBF6; CARD = 0xFFEFF5F0; HIGH = 0xFFE4EAE5; PENDING = 0xFFFCEFC7;
+            EDGE = 0xFFBFC9C2; SELECTED = 0xFFCDE8DB;
         }
     }
 
@@ -109,15 +114,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         t = Store.load(this);
         key = Store.current(this);
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(PAGE);
-        page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(20);
-        page.setPadding(pad, dp(24), pad, dp(64));
-        sv.addView(page);
-        sv.setFitsSystemWindows(true);
-        setContentView(sv);
+        setContentView(shell());
         account = new AccountScreen(this);
         live = new Live(this, account.api);
         captain = new CaptainScreen(this, live);
@@ -130,7 +127,7 @@ public class MainActivity extends Activity {
         signInLink(getIntent());
         if (android.os.Build.VERSION.SDK_INT >= 33) // Android 13+: the system Back gesture (required from Android 16)
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                    () -> { if (back.isEmpty()) moveTaskToBack(true); else goBack(); });
+                    () -> { if (!drawerOpen && back.isEmpty()) moveTaskToBack(true); else goBack(); });
     }
 
     @Override protected void onResume() {
@@ -157,21 +154,35 @@ public class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() { // Android 12 and older; newer ones use the callback in onCreate
-        if (back.isEmpty()) super.onBackPressed();
+        if (drawerOpen) drawer(false);
+        else if (back.isEmpty()) super.onBackPressed();
         else goBack();
     }
 
-    void goBack() { live.extra = null; current = back.pop(); current.run(); }
+    void goBack() {
+        if (drawerOpen) { drawer(false); return; }
+        live.extra = null; current = back.pop(); show();
+    }
+
+    /** Runs the current screen under a fresh app bar: menu icon on the top screen, back arrow below it. */
+    void show() {
+        if (back.isEmpty()) navSel = "home";
+        barTitle.setText(getString(R.string.app_name));
+        boolean top = back.isEmpty();
+        navIcon.setImageResource(top ? R.drawable.ic_menu : R.drawable.ic_back);
+        navIcon.setContentDescription(top ? "Open the menu" : "Back");
+        current.run();
+    }
 
     void go(Runnable screen, boolean remember) {
         if (remember && current != null) back.push(current);
         current = screen;
         live.extra = null;
-        screen.run();
+        show();
         ((ScrollView) page.getParent()).scrollTo(0, 0);
     }
 
-    void refresh() { current.run(); }
+    void refresh() { show(); }
 
     void save() {
         try { Store.save(this, key, t); } catch (RuntimeException e) { toast("Could not save! " + e.getMessage()); }
@@ -183,6 +194,7 @@ public class MainActivity extends Activity {
         page.removeAllViews();
         logo();
         title(t.name);
+        barTitle.setText(getString(R.string.app_name));
         int out = t.teams.size() - t.seeded().size();
         if (!t.date.isEmpty()) note(t.date);
         note((t.singles ? "Singles · " + t.seeded().size() + " players" : t.seeded().size() + " teams") + (out > 0 ? " (" + out + " dropped out)" : "") + " · " + stage(t));
@@ -203,19 +215,19 @@ public class MainActivity extends Activity {
         button((t.singles ? "Players (" : "Teams (") + t.seeded().size() + ")", v -> go(this::teams, true));
 
         if (t.round1.isEmpty()) {
-            button("Make Round 1 pools", v -> makeRound1());
+            primaryButton("Make Round 1 pools", v -> makeRound1());
         } else {
             if (!t.started()) {
                 text("Check the pools, then start. Starting locks the teams and pools and opens score entry "
                         + "(court captains too).", 17, false, MainActivity.INK);
-                button("▶  Start the tournament", v -> startTournament());
+                primaryButton("▶  Start the tournament", v -> startTournament());
             }
             heading("Round 1");
             if (t.round2.isEmpty()) redoBanner(t.round1, "Round 1");
             for (Pool p : t.round1) poolButton(p);
             if (t.round2.isEmpty() && !t.started()) smallButton("Redo Round 1 pools…", v -> redo(t.round1, "Round 1"));
         }
-        if (Tournament.complete(t.round1) && t.round2.isEmpty()) button("Make Round 2 pools", v -> makeRound2());
+        if (Tournament.complete(t.round1) && t.round2.isEmpty()) primaryButton("Make Round 2 pools", v -> makeRound2());
         if (!t.round2.isEmpty()) {
             heading("Round 2");
             redoBanner(t.round2, "Round 2");
@@ -238,7 +250,6 @@ public class MainActivity extends Activity {
         if (live.directing()) {
             button("Share the live scores link (players, families)", v -> shareLiveLink());
             button("Email the results to all players", v -> emailResults());
-            button("History (who changed what)", v -> go(account::history, true));
         }
         heading("More");
         if (!t.round1.isEmpty()) button("Print sheets (Excel)", v -> printSheets());
@@ -253,16 +264,8 @@ public class MainActivity extends Activity {
         }
         if (!t.round1.isEmpty() && ratings.canUse() && !t.serverId.isEmpty())
             button("Send results to " + ratings.name() + "", v -> ratings.send());
-        button("Back up this tournament (file)", v -> archive.exportBackup(t));
         button("Settings", v -> settings());
-        button("Appearance: " + THEMES[themeSetting()], v -> chooseTheme());
-        button("Help (how to use the app)", v -> startActivity(new Intent(Intent.ACTION_VIEW,
-                android.net.Uri.parse("https://tborwi.github.io/pickleball-pools/"))));
-        smallButton("Privacy policy", v -> startActivity(new Intent(Intent.ACTION_VIEW,
-                android.net.Uri.parse("https://tborwi.github.io/pickleball-pools/privacy.html"))));
-        button(account.api.signedIn() ? "Account: " + AccountScreen.roleNames(account.api.me().optJSONArray("roles"))
-                : "Account (sign in, roles)", v -> go(account::show, true));
-        button("All tournaments (new, switch)", v -> go(this::tournaments, true));
+        note("More (all tournaments, account, appearance, help) is in the menu ☰ at the top left.");
     }
 
     String liveLink() { return account.api.server() + "/t/" + t.serverId; }
@@ -352,8 +355,11 @@ public class MainActivity extends Activity {
     }
 
     void smallButton(String label, View.OnClickListener l) {
-        TextView v = text(label, 16, false, GREEN);
-        v.setPadding(dp(4), dp(10), dp(4), dp(10));
+        TextView v = text(label, 16, false, GREEN); // Material text button
+        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        v.setPadding(dp(12), dp(12), dp(12), dp(12));
+        v.setMinHeight(dp(48));
+        v.setBackground(ripple(0, dp(20)));
         v.setOnClickListener(l);
     }
 
@@ -910,22 +916,25 @@ public class MainActivity extends Activity {
         v.setImageResource(R.drawable.brand_logo);
         v.setAdjustViewBounds(true);
         v.setContentDescription(getString(R.string.app_name));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(140));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(112));
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         v.setLayoutParams(lp);
         page.addView(v);
     }
 
     void title(String s) {
-        TextView v = text(s, 30, true, INK);
-        v.setLetterSpacing(-0.01f);
-        v.setPadding(0, dp(8), 0, dp(12));
+        barTitle.setText(s);
+        if (!back.isEmpty()) return; // sub-screens: the app bar carries the title
+        TextView v = text(s, 28, false, INK); // Material headline-medium
+        v.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        v.setPadding(0, dp(4), 0, dp(12));
     }
 
     void heading(String s) {
-        TextView v = text(s.toUpperCase(Locale.getDefault()), 15, true, GREEN);
-        v.setLetterSpacing(0.08f);
-        v.setPadding(0, dp(28), 0, dp(6));
+        TextView v = text(s, 16, false, GREEN); // Material title-small section label
+        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        v.setLetterSpacing(0.01f);
+        v.setPadding(dp(4), dp(28), 0, dp(4));
     }
 
     void note(String s) { text(s, 17, false, GREY); }
@@ -938,8 +947,7 @@ public class MainActivity extends Activity {
         b.setTextColor(INK);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setStateListAnimator(null); // flat, no shadow
-        b.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(LIGHT), box(CARD), null));
+        b.setBackground(ripple(CARD, dp(16)));
         b.setPadding(dp(20), dp(12), dp(20), dp(12));
         b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         b.setOnClickListener(l);
@@ -950,12 +958,192 @@ public class MainActivity extends Activity {
         page.addView(b);
     }
 
+    /** Material 3 filled button: the one main next step on a screen. */
+    void primaryButton(String label, View.OnClickListener l) {
+        button(label, l);
+        Button b = (Button) page.getChildAt(page.getChildCount() - 1);
+        b.setTextColor(ON_GREEN);
+        b.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(GREEN);
+        g.setCornerRadius(dp(28));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33FFFFFF), g, null));
+        ((LinearLayout.LayoutParams) b.getLayoutParams()).topMargin = dp(14);
+    }
+
+    /** A rounded surface with a Material ripple (state layer in the on-surface color). */
+    android.graphics.drawable.RippleDrawable ripple(int color, int radius) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(radius);
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(0xFFFFFFFF);
+        mask.setCornerRadius(radius);
+        return new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf((INK & 0x00FFFFFF) | 0x1F000000), g, mask);
+    }
+
+    /** Material 3 outlined card. */
     GradientDrawable box(int color) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
-        g.setCornerRadius(dp(14));
-        g.setStroke(dp(1), EDGE);
+        g.setCornerRadius(dp(12));
+        g.setStroke(dp(1), color == CARD ? EDGE : color);
         return g;
+    }
+
+    // ---------- App bar and navigation drawer ----------
+
+    TextView barTitle;
+    ImageView navIcon;
+    FrameLayout root;
+    View scrim;
+    LinearLayout drawerPanel;
+    boolean drawerOpen;
+    String navSel = "home";
+
+    /** App bar on top, the scrolling page below, and the navigation drawer over both. */
+    View shell() {
+        root = new FrameLayout(this);
+        root.setFitsSystemWindows(true);
+        root.setBackgroundColor(PAGE);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        root.addView(col, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout bar = new LinearLayout(this); // Material 3 small top app bar, 64dp
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(4), 0, dp(16), 0);
+        bar.setBackgroundColor(PAGE);
+        navIcon = new ImageView(this);
+        navIcon.setImageTintList(android.content.res.ColorStateList.valueOf(INK));
+        navIcon.setScaleType(ImageView.ScaleType.CENTER);
+        navIcon.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf((INK & 0x00FFFFFF) | 0x1F000000), null, null));
+        navIcon.setOnClickListener(v -> { if (back.isEmpty()) drawer(true); else goBack(); });
+        bar.addView(navIcon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        barTitle = new TextView(this);
+        barTitle.setTextSize(22);
+        barTitle.setTextColor(INK);
+        barTitle.setSingleLine(true);
+        barTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        barTitle.setPadding(dp(12), 0, 0, 0);
+        bar.addView(barTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        col.addView(bar, new LinearLayout.LayoutParams(-1, dp(64)));
+
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(PAGE);
+        sv.setOnScrollChangeListener((v, x, y, ox, oy) -> bar.setBackgroundColor(y > 0 ? CARD : PAGE)); // scrolled-under tint
+        page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(16), dp(8), dp(16), dp(64));
+        sv.addView(page);
+        col.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        scrim = new View(this);
+        scrim.setBackgroundColor(0x52000000); // Material scrim, 32%
+        scrim.setVisibility(View.GONE);
+        scrim.setOnClickListener(v -> drawer(false));
+        root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+
+        drawerPanel = new LinearLayout(this);
+        drawerPanel.setOrientation(LinearLayout.VERTICAL);
+        drawerPanel.setPadding(dp(12), dp(16), dp(12), dp(16));
+        ScrollView ds = new ScrollView(this);
+        ds.addView(drawerPanel);
+        GradientDrawable dbg = new GradientDrawable();
+        dbg.setColor(CARD);
+        float r = dp(16);
+        dbg.setCornerRadii(new float[]{0, 0, r, r, r, r, 0, 0});
+        ds.setBackground(dbg);
+        ds.setElevation(dp(1));
+        ds.setClickable(true);
+        int w = Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(56));
+        ds.setVisibility(View.GONE);
+        root.addView(ds, new FrameLayout.LayoutParams(w, -1));
+        return root;
+    }
+
+    /** Opens or closes the Material navigation drawer (slides in from the left over a scrim). */
+    void drawer(boolean open) {
+        View ds = (View) drawerPanel.getParent();
+        drawerOpen = open;
+        if (open) {
+            fillDrawer();
+            int w = ds.getLayoutParams().width;
+            ds.setTranslationX(-w);
+            ds.setVisibility(View.VISIBLE);
+            scrim.setAlpha(0);
+            scrim.setVisibility(View.VISIBLE);
+            ds.animate().translationX(0).setDuration(250).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            scrim.animate().alpha(1).setDuration(250).start();
+        } else {
+            ds.animate().translationX(-ds.getWidth()).setDuration(200)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                    .withEndAction(() -> ds.setVisibility(View.GONE)).start();
+            scrim.animate().alpha(0).setDuration(200).withEndAction(() -> scrim.setVisibility(View.GONE)).start();
+        }
+    }
+
+    void fillDrawer() {
+        drawerPanel.removeAllViews();
+        TextView head = new TextView(this);
+        head.setText(getString(R.string.app_name));
+        head.setTextSize(16);
+        head.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        head.setTextColor(GREY);
+        head.setPadding(dp(16), dp(12), dp(16), dp(12));
+        drawerPanel.addView(head);
+        navItem("home", "🏠", t.name.isEmpty() ? "This tournament" : t.name, null);
+        navItem("regs", "🧾", "Registrations", () -> go(regs::show, true));
+        navItem("teams", "👥", t.singles ? "Players" : "Teams", () -> go(this::teams, true));
+        if (live.directing()) navItem("history", "🕘", "History (who changed what)", () -> go(account::history, true));
+        navDivider();
+        navItem("all", "🗂", "All tournaments", () -> go(this::tournaments, true));
+        navItem("account", "👤", account.api.signedIn() ? "Account: " + AccountScreen.roleNames(account.api.me().optJSONArray("roles"))
+                : "Account (sign in)", () -> go(account::show, true));
+        navItem(null, "💾", "Back up this tournament", () -> archive.exportBackup(t));
+        navDivider();
+        navItem(null, "🌓", "Appearance: " + THEMES[themeSetting()], this::chooseTheme);
+        navItem(null, "❓", "Help", () -> startActivity(new Intent(Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://tborwi.github.io/pickleball-pools/"))));
+        navItem(null, "🔒", "Privacy policy", () -> startActivity(new Intent(Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://tborwi.github.io/pickleball-pools/privacy.html"))));
+    }
+
+    /** A 56dp drawer item; screens open on top of Home so Back returns there. id null = an action, not a place. */
+    void navItem(String id, String icon, String label, Runnable open) {
+        boolean sel = id != null && id.equals(navSel);
+        TextView v = new TextView(this);
+        v.setText(icon + "    " + label);
+        v.setTextSize(17);
+        v.setSingleLine(true);
+        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        v.setTextColor(sel ? INK : GREY);
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        v.setPadding(dp(16), 0, dp(24), 0);
+        v.setBackground(ripple(sel ? SELECTED : 0, dp(28)));
+        v.setOnClickListener(x -> {
+            drawer(false);
+            if (id != null) { // a place: start from Home, then open it on top
+                back.clear();
+                current = this::home;
+                if (open == null) go(this::home, false);
+                else { open.run(); navSel = id; }
+            } else open.run();
+        });
+        drawerPanel.addView(v, new LinearLayout.LayoutParams(-1, dp(56)));
+    }
+
+    void navDivider() {
+        View d = new View(this);
+        d.setBackgroundColor(EDGE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(1));
+        lp.setMargins(dp(16), dp(8), dp(16), dp(8));
+        drawerPanel.addView(d, lp);
     }
 
     TextView card(TextView v) {
